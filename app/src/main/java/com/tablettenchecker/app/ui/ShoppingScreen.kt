@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -23,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tablettenchecker.app.R
 import com.tablettenchecker.app.data.Medication
@@ -147,21 +153,103 @@ fun ShoppingScreen(
     }
 
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.purchased_title)) },
-            text = { Text(stringResource(R.string.purchased_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    onPurchased(chosen.associate { it.medication.id to Shopping.purchaseAmount(it) })
-                }) { Text(stringResource(R.string.add)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) }
+        PurchasedDialog(
+            items = chosen,
+            onDismiss = { confirm = false },
+            onConfirm = {
+                confirm = false
+                onPurchased(it)
             },
         )
     }
+}
+
+/**
+ * Vor dem Eintragen lässt sich je Tablette die tatsächlich erhaltene Menge ändern
+ * (z. B. weniger Packungen, als vorgeschlagen). 0 trägt nichts ein.
+ */
+@Composable
+private fun PurchasedDialog(
+    items: List<Shopping.Item>,
+    onDismiss: () -> Unit,
+    onConfirm: (Map<String, Double>) -> Unit,
+) {
+    // Packungen für Tabletten mit Packungsgröße, sonst Stück als Text.
+    val packs = remember { mutableStateMapOf<String, Int>().apply { items.forEach { i -> i.packs?.let { put(i.medication.id, it) } } } }
+    val pieces = remember {
+        mutableStateMapOf<String, String>().apply {
+            items.filter { it.packs == null }.forEach { put(it.medication.id, formatAmount(it.needed)) }
+        }
+    }
+    val amounts: Map<String, Double?> = items.associate { item ->
+        val id = item.medication.id
+        id to (packs[id]?.let { it.toDouble() * item.medication.packSize } ?: pieces[id]?.let { parseAmount(it) })
+    }
+    val valid = amounts.values.all { it != null }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.purchased_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(R.string.purchased_text), style = MaterialTheme.typography.bodyMedium)
+                items.forEach { item ->
+                    val med = item.medication
+                    val id = med.id
+                    Column {
+                        Text(
+                            text = if (med.note.isBlank()) med.name else "${med.name} · ${med.note}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        val count = packs[id]
+                        if (count != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedButton(
+                                    onClick = { packs[id] = (count - 1).coerceAtLeast(0) },
+                                    enabled = count > 0,
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.size(40.dp),
+                                ) { Text("−", style = MaterialTheme.typography.titleMedium) }
+                                Text(
+                                    text = pluralStringResource(R.plurals.packs, count, count, med.packSize),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                                )
+                                OutlinedButton(
+                                    onClick = { packs[id] = (count + 1).coerceAtMost(99) },
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.size(40.dp),
+                                ) { Text("+", style = MaterialTheme.typography.titleMedium) }
+                            }
+                        } else {
+                            NumberField(
+                                value = pieces[id].orEmpty(),
+                                onValueChange = { pieces[id] = it },
+                                label = stringResource(R.string.purchased_pieces),
+                                isError = amounts[id] == null,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(amounts.mapNotNull { (id, amount) -> amount?.takeIf { it > 0 }?.let { id to it } }.toMap())
+                },
+                enabled = valid,
+            ) { Text(stringResource(R.string.add)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an der App werden hier festgehalten.
 Die neueste Version steht oben. Versionsschema: Major.Minor.Patch.
 
+## [0.4.2] – 2026-12-12 (versionCode 6)
+
+### Verbessert
+- **Erhaltene Menge eintragen:** „Als gekauft eintragen“ zeigt je abgehakter Tablette die vorgeschlagene Zahl der Packungen; mit − und + lässt sie sich auf die tatsächlich erhaltene Menge ändern. 0 trägt nichts ein. Tabletten ohne Packungsgröße bekommen ein Feld für die Stückzahl.
+
 ## [0.4.1] – 2026-11-15 (versionCode 5)
 
 ### Verbessert

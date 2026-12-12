@@ -120,7 +120,8 @@
     <string name="pieces">%1$s Stück</string>
     <string name="shopping_purchased">Als gekauft eintragen</string>
     <string name="purchased_title">Als gekauft eintragen?</string>
-    <string name="purchased_text">Der Bestand der abgehakten Tabletten steigt um die angegebene Menge.</string>
+    <string name="purchased_text">Erhaltene Menge je Tablette prüfen; der Bestand steigt um diese Menge. 0 trägt nichts ein.</string>
+    <string name="purchased_pieces">Erhalten (Stück)</string>
     <string name="share">Teilen</string>
     <string name="share_title">Einkaufsliste vom %1$s</string>
 
